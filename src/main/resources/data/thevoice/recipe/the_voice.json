@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:closed_eyeblossom",
+    "minecraft:amethyst_shard"
+  ],
+  "result": {
+    "id": "minecraft:closed_eyeblossom",
+    "count": 1,
+    "components": {
+      "minecraft:enchantments": {
+        "thevoice:the_voice": 1
+      },
+      "minecraft:custom_name": {
+        "text": "✦ Eye of Command ✦",
+        "color": "gold",
+        "bold": true,
+        "italic": false
+      },
+      "minecraft:lore": [
+        {
+          "text": "Speak, and they obey.",
+          "color": "dark_purple",
+          "italic": true
+        }
+      ]
+    }
+  }
+}
