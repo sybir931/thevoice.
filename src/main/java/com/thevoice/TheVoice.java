@@ -43,12 +43,53 @@ public class TheVoice implements ModInitializer {
                 if (isVoice(p.getMainHandItem()) || isVoice(p.getOffhandItem())) HOLDERS.add(p.getUUID());
             }
             tickOrders(s);
+            tickTyping(s);
         });
     }
 
     static boolean isVoice(ItemStack stack) {
         return stack.is(Items.CLOSED_EYEBLOSSOM)
                 && stack.getEnchantments().keySet().stream().anyMatch(e -> e.is(VOICE));
+    }
+
+    /** Say one of these names to give that effect. */
+    private static final Map<String, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>> EFFECTS = Map.ofEntries(
+            Map.entry("poison", MobEffects.POISON),
+            Map.entry("wither", MobEffects.WITHER),
+            Map.entry("weakness", MobEffects.WEAKNESS),
+            Map.entry("strength", MobEffects.STRENGTH),
+            Map.entry("regeneration", MobEffects.REGENERATION),
+            Map.entry("blindness", MobEffects.BLINDNESS),
+            Map.entry("nausea", MobEffects.NAUSEA),
+            Map.entry("darkness", MobEffects.DARKNESS),
+            Map.entry("invisibility", MobEffects.INVISIBILITY),
+            Map.entry("glowing", MobEffects.GLOWING),
+            Map.entry("hunger", MobEffects.HUNGER),
+            Map.entry("resistance", MobEffects.RESISTANCE),
+            Map.entry("absorption", MobEffects.ABSORPTION),
+            Map.entry("fatigue", MobEffects.MINING_FATIGUE));
+
+    private record Typing(String text, int tick) {}
+    private static final Map<UUID, Typing> TYPING = new HashMap<>();
+
+    /** Shows one more letter above the hotbar every 2 ticks. */
+    private static void tickTyping(MinecraftServer s) {
+        var it = TYPING.entrySet().iterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            Typing typing = entry.getValue();
+            ServerPlayer player = s.getPlayerList().getPlayer(entry.getKey());
+            int letters = typing.tick() / 2 + 1;
+            if (player == null || letters > typing.text().length()) {
+                it.remove();
+                continue;
+            }
+            if (typing.tick() % 2 == 0) {
+                String cursor = letters < typing.text().length() ? "_" : "";
+                player.displayClientMessage(Component.literal(typing.text().substring(0, letters) + cursor), true);
+            }
+            entry.setValue(new Typing(typing.text(), typing.tick() + 1));
+        }
     }
 
     /** Runs on the server thread. */
@@ -62,17 +103,14 @@ public class TheVoice implements ModInitializer {
                 case "stop", "freeze" -> "stop";
                 case "come", "follow" -> "come";
                 case "leave", "run" -> "leave";
-                case "jump", "fly", "sleep", "drop", "look", "attack", "free", "burn", "faster" -> word;
+                case "jump", "fly", "sleep", "drop", "look", "attack", "free", "burn", "faster", "damage", "swing" -> word;
                 case "slow", "slower" -> "slow";
-                default -> null;
+                default -> EFFECTS.containsKey(word) ? word : null;
             };
             if (action != null) break;
         }
         if (action == null) return;
-        master.displayClientMessage(Component.literal("\u2726 ").withStyle(net.minecraft.ChatFormatting.DARK_PURPLE)
-                .append(Component.literal("THE VOICE \u00bb ").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE, net.minecraft.ChatFormatting.BOLD))
-                .append(Component.literal(action.toUpperCase(Locale.ROOT)).withStyle(net.minecraft.ChatFormatting.GOLD, net.minecraft.ChatFormatting.BOLD))
-                .append(Component.literal(" \u2726").withStyle(net.minecraft.ChatFormatting.DARK_PURPLE)), true);
+        TYPING.put(speakerId, new Typing("The Voice: " + action.toUpperCase(Locale.ROOT), 0));
 
         ServerLevel level = (ServerLevel) master.level();
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
@@ -89,6 +127,7 @@ public class TheVoice implements ModInitializer {
                     e.removeEffect(MobEffects.LEVITATION);
                     e.removeEffect(MobEffects.SPEED);
                     e.clearFire();
+                    EFFECTS.values().forEach(e::removeEffect);
                 }
                 case "jump" -> push(e, new Vec3(0, 0.7, 0));
                 case "fly" -> effect(e, new MobEffectInstance(MobEffects.LEVITATION, 60, 1));
@@ -100,6 +139,9 @@ public class TheVoice implements ModInitializer {
                 case "burn" -> e.igniteForSeconds(4);
                 case "faster" -> effect(e, new MobEffectInstance(MobEffects.SPEED, 200, 2));
                 case "slow" -> effect(e, new MobEffectInstance(MobEffects.SLOWNESS, 200, 2));
+                case "poison", "wither", "weakness", "strength", "regeneration", "blindness", "nausea",
+                        "darkness", "invisibility", "glowing", "hunger", "resistance", "absorption", "fatigue" ->
+                        effect(e, new MobEffectInstance(EFFECTS.get(action), 200, 1)); // 10 seconds, level II
                 default -> ORDERS.put(e, new Order(action, speakerId, 160));
             }
         }
@@ -163,6 +205,13 @@ public class TheVoice implements ModInitializer {
                                 .stream().min(Comparator.comparingDouble(e::distanceToSqr))
                                 .ifPresent(mob::setTarget);
                     }
+                }
+                case "damage" -> {
+                    e.invulnerableTime = 0; // lets the damage land every tick
+                    e.hurtServer((ServerLevel) e.level(), e.damageSources().magic(), 6.0f); // 3 hearts
+                }
+                case "swing" -> {
+                    if (e.tickCount % 8 == 0) e.swing(InteractionHand.MAIN_HAND, true);
                 }
                 default -> {}
             }

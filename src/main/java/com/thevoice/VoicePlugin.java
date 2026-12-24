@@ -21,7 +21,7 @@ import java.util.regex.*;
 public class VoicePlugin implements VoicechatPlugin {
     private static final String GRAMMAR = "[\"stop\",\"freeze\",\"come\",\"follow\",\"leave\",\"run\","
             + "\"jump\",\"fly\",\"sleep\",\"drop\",\"look\",\"attack\",\"free\","
-            + "\"burn\",\"faster\",\"slow\",\"slower\",\"[unk]\"]";
+            + "\"burn\",\"swing\",\"poison\",\"wither\",\"weakness\",\"strength\",\"regeneration\",\"blindness\",\"nausea\",\"darkness\",\"invisibility\",\"glowing\",\"hunger\",\"resistance\",\"absorption\",\"fatigue\",\"damage\",\"faster\",\"slow\",\"slower\",\"[unk]\"]";
     private static final Pattern TEXT = Pattern.compile("\"text\"\\s*:\\s*\"([^\"]*)\"");
 
     private static class Speech {
